@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carteirinha Digital - FIB</title>
+    <!-- Biblioteca para gerar o QR Code no verso -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --fib-orange: #f5921d;
+            --fib-blue: #002b66;
+            --card-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            --success-green: #28a745;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #e9ecef;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .header-logo {
+            max-width: 200px;
+            height: auto;
+            margin-bottom: 20px;
+        }
+
+        /* --- TELA DE VALIDAÇÃO (INICIALMENTE OCULTA) --- */
+        #validation-screen {
+            display: none;
+            background: white;
+            padding: 30px;
+            border-radius: 18px;
+            box-shadow: var(--card-shadow);
+            max-width: 360px;
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .status-badge {
+            background-color: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+            padding: 10px 15px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .val-info-box {
+            text-align: left;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid var(--fib-blue);
+            margin-top: 15px;
+        }
+
+        .val-info-box p {
+            margin: 8px 0;
+            font-size: 0.9rem;
+            color: #333;
+        }
+
+        .val-info-box strong {
+            color: var(--fib-blue);
+        }
+
+        /* --- TELA DA CARTEIRINHA (PADRÃO) --- */
+        #card-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .card-container {
+            width: 340px;
+            height: 520px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+            box-shadow: var(--card-shadow);
+            border-radius: 18px;
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 18px;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #ddd;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Design da Frente */
+        .top-bar {
+            height: 12px;
+            background: linear-gradient(90deg, var(--fib-blue) 50%, var(--fib-orange) 50%);
+        }
+
+        .content-front {
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex-grow: 1;
+        }
+
+        .card-logo {
+            max-width: 150px;
+            height: auto;
+            margin-bottom: 5px;
+        }
+
+        .inst-names {
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+            margin: 5px 0 10px 0;
+            color: var(--fib-blue);
+            text-transform: uppercase;
+        }
+
+        .photo-area {
+            width: 150px;
+            height: 190px;
+            border: 2px solid #ccc;
+            margin: 5px 0;
+            position: relative;
+            background: #eee;
+        }
+
+        .photo-area img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .vertical-tag {
+            position: absolute;
+            right: -75px;
+            top: 75px;
+            transform: rotate(-90deg);
+            background: var(--fib-orange);
+            color: white;
+            padding: 5px 20px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .user-main-info {
+            text-align: center;
+            margin-top: 5px;
+        }
+
+        .label-red { color: #888; font-size: 13px; font-weight: bold; margin: 0; }
+        .data-blue { color: var(--fib-blue); font-size: 17px; font-weight: bold; margin: 2px 0; text-transform: uppercase; }
+
+        .footer-city {
+            background: linear-gradient(to right, #f8f9fa, var(--fib-orange));
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .city-name { font-size: 15px; font-weight: 900; margin: 0; color: var(--fib-blue); }
+
+        /* Design do Verso */
+        .back-title {
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+            color: var(--fib-blue);
+        }
+
+        .info-row { margin-bottom: 10px; }
+        .info-label { font-size: 10px; color: #555; font-weight: bold; text-transform: uppercase; }
+        .info-value { font-size: 14px; font-weight: bold; color: #000; }
+
+        .qrcode-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 15px 0;
+        }
+
+        #qrcode img {
+            border: 4px solid white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: #666;
+            background: #fff;
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOGO PRINCIPAL DA FIB -->
+    <img src="https://cdn.2rscms.com.br/uploads/561/header/topo_64c101769a3b8.png" alt="Logo FIB" class="header-logo">
+
+    <!-- TELA 1: EXIBIDA AO ESCANEAR O QR CODE (VALIDADOR) -->
+    <div id="validation-screen">
+        <div class="status-badge">
+            ✓ DOCUMENTO VÁLIDO
+        </div>
+        <h3 style="margin: 0; color: var(--fib-blue);">SISTEMA DE VALIDAÇÃO</h3>
+        <p style="font-size: 0.8rem; color: #666; margin-top: 5px;">Faculdades Integradas de Bauru</p>
+
+        <div class="val-info-box">
+            <p><strong>Nome:</strong> <span id="v-name">-</span></p>
+            <p><strong>Curso:</strong> <span id="v-course">-</span></p>
+            <p><strong>CPF:</strong> <span id="v-cpf">-</span></p>
+            <p><strong>Validade:</strong> <span id="v-validity">-</span></p>
+            <p><strong>Status:</strong> <span style="color: var(--success-green); font-weight: bold;">Ativo / Matriculado</span></p>
+        </div>
+        
+        <p style="font-size: 0.75rem; color: #999; margin-top: 20px;">
+            Consulta realizada em: <span id="v-date"></span>
+        </p>
+    </div>
+
+    <!-- TELA 2: EXIBIDA NATIVAMENTE (CARTEIRINHA DIGITAL) -->
+    <div id="card-screen">
+        <div class="card-container" onclick="flipCard()">
+            <div class="card-inner" id="card">
+                
+                <!-- FRENTE -->
+                <div class="card-front">
+                    <div class="top-bar"></div>
+                    <div class="content-front">
+                        <img src="https://cdn.2rscms.com.br/uploads/561/header/topo_64c101769a3b8.png" alt="FIB Logo" class="card-logo">
+                        <div class="inst-names">Faculdades Integradas de Bauru</div>
+                        
+                        <div class="photo-area">
+                            <img src="selfie.jpg" alt="Foto de Perfil">
+                            <div class="vertical-tag">Bacharelado</div>
+                        </div>
+
+                        <div class="user-main-info">
+                            <p class="label-red">ALUNO</p>
+                            <p class="data-blue">Miguel G. Costa Filho</p>
+                            <p class="data-blue" style="font-size: 14px; margin-top: 3px;">Engenharia Civil</p>
+                        </div>
+                    </div>
+                    <div class="footer-city">
+                        <p class="city-name">BAURU - SP</p>
+                    </div>
+                </div>
+
+                <!-- VERSO -->
+                <div class="card-back">
+                    <div class="back-title">FACULDADES INTEGRADAS DE BAURU</div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">CPF:</div>
+                        <div class="info-value">432.342.798-02</div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between;">
+                        <div class="info-row">
+                            <div class="info-label">Ingresso:</div>
+                            <div class="info-value">29/01/2026</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Validade:</div>
+                            <div class="info-value">31/03/2027</div>
+                        </div>
+                    </div>
+
+                    <!-- QR CODE PARA VALIDAÇÃO -->
+                    <div class="qrcode-container">
+                        <div id="qrcode"></div>
+                        <span style="font-size: 9px; color: #777; margin-top: 5px;">Escaneie para validar documento</span>
+                    </div>
+
+                    <div class="info-row" style="text-align: center; margin-top: auto;">
+                        <div class="info-label">CÓDIGO DE MATRÍCULA</div>
+                        <div class="info-value">83294021</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="instructions">
+            Toque na carteirinha para girar ↺
+        </div>
+    </div>
+
+    <script>
+    // Lógica para girar o cartão
+    function flipCard() {
+        document.getElementById('card').classList.toggle('is-flipped');
+    }
+
+    window.onload = function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const isValidation = urlParams.get('validar');
+
+        if (isValidation === 'true') {
+            // Exibe a tela de validação ao abrir o link do QR Code
+            document.getElementById('card-screen').style.display = 'none';
+            document.getElementById('validation-screen').style.display = 'block';
+
+            document.getElementById('v-name').innerText = urlParams.get('nome') || 'Miguel G. Costa Filho';
+            document.getElementById('v-course').innerText = urlParams.get('curso') || 'Engenharia Civil';
+            document.getElementById('v-cpf').innerText = urlParams.get('cpf') || '432.342.798-02';
+            document.getElementById('v-validity').innerText = urlParams.get('validade') || '31/03/2027';
+
+            const now = new Date();
+            document.getElementById('v-date').innerText = now.toLocaleDateString('pt-BR') + ' às ' + now.toLocaleTimeString('pt-BR');
+        } else {
+            // Define o link de validação
+            // ATENÇÃO: Quando colocar o site no ar, troque 'https://seusite.com' pelo link real da sua página
+            const baseUrl = window.location.protocol.startsWith('http') 
+                ? window.location.href.split('?')[0] 
+                : 'https://carteirinha-fib.vercel.app'; // Link de exemplo para teste local
+
+            const validationUrl = `${baseUrl}?validar=true&nome=Miguel+G.+Costa+Filho&curso=Engenharia+Civil&cpf=432.342.798-02&validade=31/03/2027`;
+
+            // Gera a imagem do QR Code usando API confiável
+            const qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(validationUrl)}" alt="QR Code Validação" width="200" height="200">`;
+        }
+    };
+</script>
+
+</body>
+</html>
